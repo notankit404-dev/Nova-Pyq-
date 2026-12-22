@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile and academic filter preferences stored privately per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name from Google Sign-In or customized."
+        },
+        "email": {
+          "type": "string",
+          "description": "Student email address (private to owner)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Profile avatar URL."
+        },
+        "branch": {
+          "type": "string",
+          "enum": ["CSE", "ECE", "ME", "EE", "CE", "IT"],
+          "description": "Active engineering branch or stream."
+        },
+        "selectedSemester": {
+          "type": "integer",
+          "description": "Currently selected semester number between 1 and 8."
+        },
+        "targetYear": {
+          "type": "string",
+          "description": "Target graduation or exam year label."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Current consecutive study streak in days."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "branch", "selectedSemester", "streakDays", "createdAt", "updatedAt"]
+    },
+    "PaperState": {
+      "title": "PaperState",
+      "description": "Per-user bookmark, solved progress, and private revision notes for a specific PYQ paper.",
+      "type": "object",
+      "properties": {
+        "paperId": {
+          "type": "string",
+          "description": "Identifier matching the catalog or custom paper ID."
+        },
+        "bookmarked": {
+          "type": "boolean",
+          "description": "Whether the student bookmarked this paper."
+        },
+        "solved": {
+          "type": "boolean",
+          "description": "Whether the student marked this paper as solved."
+        },
+        "personalNote": {
+          "type": "string",
+          "description": "Private revision note for this paper."
+        },
+        "lastReviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional last review timestamp written with FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["paperId", "bookmarked", "solved", "createdAt", "updatedAt"]
+    },
+    "UploadedPaper": {
+      "title": "UploadedPaper",
+      "description": "Custom previous year question paper authored and saved privately by the student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Course or subject code (e.g., CS401)."
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Full subject title."
+        },
+        "branch": {
+          "type": "string",
+          "enum": ["CSE", "ECE", "ME", "EE", "CE", "IT"],
+          "description": "Branch or stream for this paper."
+        },
+        "semester": {
+          "type": "integer",
+          "description": "Semester number between 1 and 8."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Exam year between 2015 and 2030."
+        },
+        "examType": {
+          "type": "string",
+          "enum": ["END_SEM", "MID_SEM", "QUIZ", "PRACTICAL"],
+          "description": "Assessment type."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["CORE", "MODERATE", "TOUGH"],
+          "description": "Difficulty rating."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list of up to 20 question prompts."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Exam duration in minutes."
+        },
+        "totalMarks": {
+          "type": "integer",
+          "description": "Total marks for the paper."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "subjectCode", "subjectName", "branch", "semester", "year", "examType", "difficulty", "questions", "durationMinutes", "totalMarks", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and academic preferences."
+    },
+    "/users/{userId}/paperStates/{paperId}": {
+      "schema": { "$ref": "#/entities/PaperState" },
+      "description": "Per-user bookmark, solved state, and notes keyed by paperId."
+    },
+    "/users/{userId}/uploadedPapers/{uploadId}": {
+      "schema": { "$ref": "#/entities/UploadedPaper" },
+      "description": "Custom PYQ papers added by the user."
+    }
+  }
+}

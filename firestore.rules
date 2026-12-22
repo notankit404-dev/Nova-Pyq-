@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBranch(branch) {
+      return branch in ['CSE', 'ECE', 'ME', 'EE', 'CE', 'IT'];
+    }
+
+    function isValidExamType(examType) {
+      return examType in ['END_SEM', 'MID_SEM', 'QUIZ', 'PRACTICAL'];
+    }
+
+    function isValidDifficulty(difficulty) {
+      return difficulty in ['CORE', 'MODERATE', 'TOUGH'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidBranch(data.branch) &&
+             data.selectedSemester is int && data.selectedSemester >= 1 && data.selectedSemester <= 8 &&
+             (!('targetYear' in data) || (data.targetYear is string && data.targetYear.size() <= 20)) &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaperState(data) {
+      return data.paperId is string && isValidId(data.paperId) &&
+             data.bookmarked is bool &&
+             data.solved is bool &&
+             (!('personalNote' in data) || (data.personalNote is string && data.personalNote.size() <= 1000)) &&
+             (!('lastReviewedAt' in data) || (data.lastReviewedAt is timestamp && data.lastReviewedAt <= request.time)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUploadedPaper(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.subjectCode is string && data.subjectCode.size() >= 2 && data.subjectCode.size() <= 20 &&
+             data.subjectName is string && data.subjectName.size() >= 2 && data.subjectName.size() <= 120 &&
+             isValidBranch(data.branch) &&
+             data.semester is int && data.semester >= 1 && data.semester <= 8 &&
+             data.year is int && data.year >= 2015 && data.year <= 2030 &&
+             isValidExamType(data.examType) &&
+             isValidDifficulty(data.difficulty) &&
+             data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 20 &&
+             data.questions[0] is string && data.questions[0].size() >= 1 && data.questions[0].size() <= 500 &&
+             data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 300 &&
+             data.totalMarks is int && data.totalMarks >= 10 && data.totalMarks <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'branch', 'selectedSemester', 'streakDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'branch', 'selectedSemester', 'targetYear', 'streakDays', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'branch', 'selectedSemester', 'targetYear', 'streakDays', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Per-user Paper Progress, Bookmarks, and Revision Notes
+      match /paperStates/{paperId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(paperId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(paperId) &&
+                         incoming().paperId == paperId &&
+                         incoming().keys().hasAll(['paperId', 'bookmarked', 'solved', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['paperId', 'bookmarked', 'solved', 'personalNote', 'lastReviewedAt', 'createdAt', 'updatedAt']) &&
+                         isValidPaperState(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(paperId) &&
+                         isValidPaperState(incoming()) &&
+                         incoming().paperId == existing().paperId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['bookmarked', 'solved', 'personalNote', 'lastReviewedAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(paperId);
+      }
+
+      // 3. Per-user Custom Contributed PYQ Papers
+      match /uploadedPapers/{uploadId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(uploadId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(uploadId) &&
+                         incoming().keys().hasAll(['userId', 'subjectCode', 'subjectName', 'branch', 'semester', 'year', 'examType', 'difficulty', 'questions', 'durationMinutes', 'totalMarks', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subjectCode', 'subjectName', 'branch', 'semester', 'year', 'examType', 'difficulty', 'questions', 'durationMinutes', 'totalMarks', 'createdAt', 'updatedAt']) &&
+                         isValidUploadedPaper(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(uploadId) &&
+                         isValidUploadedPaper(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subjectCode', 'subjectName', 'branch', 'semester', 'year', 'examType', 'difficulty', 'questions', 'durationMinutes', 'totalMarks', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(uploadId);
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">NovaPYQ</string>
+    <string name="tagline">Every Semester. Every Branch. Zero Friction.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_vault">Vault</string>
+    <string name="nav_semesters">Semesters</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_profile">Profile</string>
+    <string name="search_pyq_hint">Search subjects, codes, topics…</string>
+    <string name="add_custom_paper">Add Paper</string>
+    <string name="empty_saved_title">No Saved Papers Yet</string>
+    <string name="empty_saved_subtitle">Bookmark papers while browsing any semester to build your rapid revision deck.</string>
+    <string name="auth_error_prefix">Sign-in issue: </string>
+    <string name="retry">Retry</string>
+</resources>

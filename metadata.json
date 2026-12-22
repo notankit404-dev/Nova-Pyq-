@@ -1,0 +1,6 @@
+{
+  "name": "NovaPYQ",
+  "description": "Futuristic previous year question paper vault for all semesters and branches with Google Sign-In and fluid motion choreography.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
